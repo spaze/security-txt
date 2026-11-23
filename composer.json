@@ -9,7 +9,8 @@
 		}
 	],
 	"require": {
-		"php": "^8.5"
+		"php": "^8.5",
+		"ext-filter": "*"
 	},
 	"require-dev": {
 		"mlocati/ip-lib": "^1.22.3",
