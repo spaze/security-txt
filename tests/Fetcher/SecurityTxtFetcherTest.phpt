@@ -304,6 +304,33 @@ final class SecurityTxtFetcherTest extends TestCase
 	}
 
 
+	public function testFetchIpv6AddressWithNonPublicIpv4Address(): void
+	{
+		$hosts = [
+			'non-public IPv4 address' => [new SecurityTxtDnsRecords('10.0.0.5', '2001:cafe:f00d::a00:5'), false],
+			'non-public IPv4 address after a public one' => [new SecurityTxtDnsRecords('1.1.1.1', '2001:cafe:f00d::101:101', ['10.0.0.5']), false],
+			'public IPv4 addresses' => [new SecurityTxtDnsRecords('1.1.1.1', '2001:cafe:f00d::101:101', ['8.8.8.8']), false],
+			'non-public IPv4 address after a public one, IPv6 disabled' => [new SecurityTxtDnsRecords('1.1.1.1', '2001:cafe:f00d::101:101', ['10.0.0.5']), true],
+		];
+		$fetched = [];
+		foreach ($hosts as $name => [$records, $noIpv6]) {
+			$httpClient = $this->getHttpClient(new SecurityTxtFetcherResponse(200, ['content-type' => SecurityTxtContentType::MEDIA_TYPE], 'random', false, '1.1.1.0', SecurityTxtIpAddressType::V4));
+			$fetcher = new SecurityTxtFetcher($httpClient, $this->urlParser, $this->splitLines, $this->getDnsProvider(null, $records), $this->ipAddressValidator);
+			try {
+				$fetched[$name] = $fetcher->fetch(new Url('https://example.com/'), noIpv6: $noIpv6)->getContents();
+			} catch (SecurityTxtHostIpAddressNotPublicException $e) {
+				$fetched[$name] = $e->getMessage();
+			}
+		}
+		Assert::same([
+			'non-public IPv4 address' => 'Host example.com resolves to a non-public IP address 10.0.0.5',
+			'non-public IPv4 address after a public one' => 'Host example.com resolves to a non-public IP address 10.0.0.5',
+			'public IPv4 addresses' => 'random',
+			'non-public IPv4 address after a public one, IPv6 disabled' => 'random',
+		], $fetched);
+	}
+
+
 	public function testFetch(): void
 	{
 		$httpClient = $this->getHttpClient(new SecurityTxtFetcherResponse(200, ['content-type' => SecurityTxtContentType::MEDIA_TYPE], 'random', false, '1.1.1.0', SecurityTxtIpAddressType::V4));
