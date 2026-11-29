@@ -72,6 +72,10 @@ final class SecurityTxtIpAddressValidatorTest extends TestCase
 			['64:ff9b::0101:0101', SecurityTxtIpAddressType::V6, true], // NAT64 well-known prefix embedding public 1.1.1.1, allowed
 			['64:ff9b:1::a9fe:a9fe', SecurityTxtIpAddressType::V6, false], // NAT64 local-use prefix (RFC 8215), rejected whole
 			['64:ff9b:1::0808:0808', SecurityTxtIpAddressType::V6, false], // NAT64 local-use prefix rejected whole even for a public-embedded target
+			['2001:0:808:808:8000:fe44:fefe:fefe', SecurityTxtIpAddressType::V6, false], // Teredo (RFC 4380) with public addresses inside, 8.8.8.8 is the server and 1.1.1.1 the client, whose address is stored with every bit inverted
+			['2001:0:808:808:8000:fe44:80ff:fffe', SecurityTxtIpAddressType::V6, false], // Teredo, the same with 127.0.0.1 as the client
+			['2001::', SecurityTxtIpAddressType::V6, false], // The first and the last address of the Teredo prefix
+			['2001:0:ffff:ffff:ffff:ffff:ffff:ffff', SecurityTxtIpAddressType::V6, false],
 		];
 	}
 
