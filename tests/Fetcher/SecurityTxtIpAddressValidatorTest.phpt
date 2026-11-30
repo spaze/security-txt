@@ -190,6 +190,29 @@ final class SecurityTxtIpAddressValidatorTest extends TestCase
 	}
 
 
+	/**
+	 * Every case, so one added later has to be given a filter flag instead of being filtered as one of these.
+	 */
+	public function testValidateEveryType(): void
+	{
+		$validated = [];
+		foreach (SecurityTxtIpAddressType::cases() as $type) {
+			foreach (['1.1.1.1', '2001:1337:42:ec00:2468:7ea:cafe:d00d'] as $ipAddress) {
+				try {
+					$this->validator->validate($ipAddress, $type, $this->host('example.com'), new Url('https://example.com/'));
+					$validated[$type->name][$ipAddress] = true;
+				} catch (SecurityTxtHostIpAddressInvalidException) {
+					$validated[$type->name][$ipAddress] = false;
+				}
+			}
+		}
+		Assert::same([
+			'V4' => ['1.1.1.1' => true, '2001:1337:42:ec00:2468:7ea:cafe:d00d' => false],
+			'V6' => ['1.1.1.1' => false, '2001:1337:42:ec00:2468:7ea:cafe:d00d' => true],
+		], $validated);
+	}
+
+
 	/** @dataProvider getInvalidIpAddresses */
 	public function testValidateInvalidIpAddress(string $ipAddress, SecurityTxtIpAddressType $type, string $typeLabel): void
 	{
