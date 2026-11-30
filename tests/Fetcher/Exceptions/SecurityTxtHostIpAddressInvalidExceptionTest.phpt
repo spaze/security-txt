@@ -73,6 +73,22 @@ final class SecurityTxtHostIpAddressInvalidExceptionTest extends TestCase
 	}
 
 
+	/**
+	 * Every case, so one added later has to be given a name instead of being called one of these.
+	 */
+	public function testEveryTypeIsNamed(): void
+	{
+		$messages = [];
+		foreach (SecurityTxtIpAddressType::cases() as $type) {
+			$messages[$type->name] = new SecurityTxtHostIpAddressInvalidException(new SecurityTxtHost(new Url('https://example.com/')), 'foo', $type, new Url('https://example.com/'))->getMessage();
+		}
+		Assert::same([
+			'V4' => 'Host example.com resolves to an invalid IPv4 address foo',
+			'V6' => 'Host example.com resolves to an invalid IPv6 address foo',
+		], $messages);
+	}
+
+
 	public function testTheWireCarriesTheCaseValueNotTheCase(): void
 	{
 		$exception = new SecurityTxtHostIpAddressInvalidException(new SecurityTxtHost(new Url("https://h\u{E1}\u{10D}ky.example/")), '2001:DB8::1', SecurityTxtIpAddressType::V6, new Url('https://com.example/'));
