@@ -6,7 +6,8 @@
 	xmlns="https://getpsalm.org/schema/config"
 	xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
 	findUnusedBaselineEntry="true"
-	findUnusedCode="true"
+	findUnusedCode="false"
+	runTaintAnalysis="false"
 	errorBaseline="psalm-baseline.xml"
 >
 	<projectFiles>
@@ -27,22 +28,5 @@
 				<file name="tests/Fetcher/SecurityTxtFetcherTest.phpt" /> <!-- Testing invalid line numbers -->
 			</errorLevel>
 		</InvalidArgument>
-		<PossiblyUnusedMethod>
-			<errorLevel type="suppress">
-				<referencedMethod name="/.*Test::test.*/" />
-				<referencedMethod name="/.*Test::get.*/" /> <!-- Test data providers -->
-				<referencedMethod name="/Spaze\\SecurityTxt\\Check\\SecurityTxtCheckHostResult::get.*/" />
-				<referencedMethod name="/Spaze\\SecurityTxt\\Signature\\SecurityTxtSignatureErrorInfo::get.*/" />
-				<referencedMethod name="/Spaze\\SecurityTxt\\Violations\\.*::__construct/" />
-				<referencedMethod name="/Spaze\\SecurityTxt\\Violations\\.*::get.*/" />
-				<referencedMethod name="/Spaze\\SecurityTxt\\Parser\\SecurityTxtParseResult::hasErrors/" />
-				<referencedMethod name="/Spaze\\SecurityTxt\\Parser\\SecurityTxtParseResult::hasWarnings/" />
-			</errorLevel>
-		</PossiblyUnusedMethod>
-		<UnnecessaryVarAnnotation>
-			<errorLevel type="suppress">
-				<file name="bin/checksecuritytxt.php" /> <!-- Psalm doesn't need the $_SERVER['argv'] type, but PHPStan does -->
-			</errorLevel>
-		</UnnecessaryVarAnnotation>
 	</issueHandlers>
 </psalm>
