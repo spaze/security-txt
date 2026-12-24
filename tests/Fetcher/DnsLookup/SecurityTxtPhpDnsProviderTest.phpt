@@ -42,11 +42,11 @@ final class SecurityTxtPhpDnsProviderTest extends TestCase
 	{
 		needsInternet();
 		$provider = new SecurityTxtPhpDnsProvider();
-		$records = $provider->getRecords(new Url('https://example.com/'), new SecurityTxtHost(new Url('https://example.com/')));
+		$records = $provider->getRecords(new Url('https://securitytxttestcases.com/'), new SecurityTxtHost(new Url('https://securitytxttestcases.com/')));
 		Assert::true(filter_var($records->getIpRecord(), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false);
 		Assert::true($records->getIpv6Record() === null || filter_var($records->getIpv6Record(), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false);
 
-		$records = $provider->getRecords(new Url('https://_dmarc.example.com/'), new SecurityTxtHost(new Url('https://_dmarc.example.com/')));
+		$records = $provider->getRecords(new Url('https://_dmarc.securitytxttestcases.com/'), new SecurityTxtHost(new Url('https://_dmarc.securitytxttestcases.com/')));
 		Assert::null($records->getIpRecord());
 		Assert::null($records->getIpv6Record());
 

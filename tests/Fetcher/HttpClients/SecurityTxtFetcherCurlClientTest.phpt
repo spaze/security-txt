@@ -40,18 +40,18 @@ final class SecurityTxtFetcherCurlClientTest extends TestCase
 	{
 		needsInternet();
 		$client = new SecurityTxtFetcherCurlClient();
-		$url = new Url('https://example.com/');
-		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://example.com/')))->getIpRecord();
+		$url = new Url('https://html.securitytxttestcases.com/');
+		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://html.securitytxttestcases.com/')))->getIpRecord();
 		if ($ipAddress === null) {
-			Assert::fail("Can't find an IP address for example.com");
+			Assert::fail("Can't find an IP address for html.securitytxttestcases.com");
 		} else {
 			$response = $client->getResponse(
 				new SecurityTxtFetcherUrl($url, new SecurityTxtRedirects()),
-				new SecurityTxtHost(new Url('https://example.com/')),
+				new SecurityTxtHost(new Url('https://html.securitytxttestcases.com/')),
 				$ipAddress,
 				SecurityTxtIpAddressType::V4,
 			);
-			Assert::contains('Example Domain', $response->getContents());
+			Assert::contains('<!-- test-case: html -->', $response->getContents());
 			Assert::same(200, $response->getHttpCode());
 			Assert::true(str_starts_with($response->getHeader('Content-Type') ?? '', 'text/html'));
 			Assert::false($response->isTruncated());
