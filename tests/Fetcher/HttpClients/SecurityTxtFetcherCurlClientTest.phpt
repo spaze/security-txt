@@ -63,14 +63,14 @@ final class SecurityTxtFetcherCurlClientTest extends TestCase
 	{
 		needsInternet();
 		$client = new SecurityTxtFetcherCurlClient();
-		$url = new Url('https://httpbin.org/bytes/31337');
-		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://httpbin.org/')))->getIpRecord();
+		$url = new Url('https://large-file.securitytxttestcases.com/.well-known/security.txt');
+		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://large-file.securitytxttestcases.com/')))->getIpRecord();
 		if ($ipAddress === null) {
-			Assert::fail("Can't find an IP address for httpbin.org");
+			Assert::fail("Can't find an IP address for large-file.securitytxttestcases.com");
 		} else {
 			$response = $client->getResponse(
 				new SecurityTxtFetcherUrl($url, new SecurityTxtRedirects()),
-				new SecurityTxtHost(new Url('https://httpbin.org/')),
+				new SecurityTxtHost(new Url('https://large-file.securitytxttestcases.com/')),
 				$ipAddress,
 				SecurityTxtIpAddressType::V4,
 			);
@@ -84,14 +84,14 @@ final class SecurityTxtFetcherCurlClientTest extends TestCase
 	{
 		needsInternet();
 		$client = new SecurityTxtFetcherCurlClient(maxResponseLength: 100_000);
-		$url = new Url('https://httpbin.org/bytes/31337');
-		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://httpbin.org/')))->getIpRecord();
+		$url = new Url('https://large-file.securitytxttestcases.com/.well-known/security.txt');
+		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://large-file.securitytxttestcases.com/')))->getIpRecord();
 		if ($ipAddress === null) {
-			Assert::fail("Can't find an IP address for httpbin.org");
+			Assert::fail("Can't find an IP address for large-file.securitytxttestcases.com");
 		} else {
 			$response = $client->getResponse(
 				new SecurityTxtFetcherUrl($url, new SecurityTxtRedirects()),
-				new SecurityTxtHost(new Url('https://httpbin.org/')),
+				new SecurityTxtHost(new Url('https://large-file.securitytxttestcases.com/')),
 				$ipAddress,
 				SecurityTxtIpAddressType::V4,
 			);
@@ -109,44 +109,44 @@ final class SecurityTxtFetcherCurlClientTest extends TestCase
 	{
 		needsInternet();
 		$client = new SecurityTxtFetcherCurlClient(timeout: 1, connectTimeout: 1);
-		$url = new Url('https://httpbin.org/drip?duration=3&numbytes=150&delay=0');
-		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://httpbin.org/')))->getIpRecord();
+		$url = new Url('https://slow.securitytxttestcases.com/.well-known/security.txt');
+		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://slow.securitytxttestcases.com/')))->getIpRecord();
 		if ($ipAddress === null) {
-			Assert::fail("Can't find an IP address for httpbin.org");
+			Assert::fail("Can't find an IP address for slow.securitytxttestcases.com");
 		} else {
 			Assert::throws(function () use ($client, $url, $ipAddress): void {
 				$client->getResponse(
 					new SecurityTxtFetcherUrl($url, new SecurityTxtRedirects()),
-					new SecurityTxtHost(new Url('https://httpbin.org/')),
+					new SecurityTxtHost(new Url('https://slow.securitytxttestcases.com/')),
 					$ipAddress,
 					SecurityTxtIpAddressType::V4,
 				);
-			}, SecurityTxtCannotOpenUrlException::class, "Can't open https://httpbin.org/drip?duration=3&numbytes=150&delay=0 using its IPv4 address %a% (Timeout was reached)");
+			}, SecurityTxtCannotOpenUrlException::class, "Can't open https://slow.securitytxttestcases.com/.well-known/security.txt using its IPv4 address %a% (Timeout was reached)");
 		}
 	}
 
 
 	/**
-	 * The server answers inside the timeout but only after the stall window derived from it, so the stall detection is what gives the hop up. The delay has to stay between
-	 * the two, 5 < 8 < 12 here: move it above the timeout and a hop given up for the wrong reason would still pass this
+	 * The body arrives inside the timeout but only after the stall window derived from it, so the stall detection is what gives the hop up. The delay has to stay between
+	 * the two, 5 < 9 < 12 here: move it above the timeout and a hop given up for the wrong reason would still pass this
 	 */
 	public function testGetResponseStalled(): void
 	{
 		needsInternet();
 		$client = new SecurityTxtFetcherCurlClient(timeout: 12, connectTimeout: 2);
-		$url = new Url('https://httpbin.org/delay/8');
-		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://httpbin.org/')))->getIpRecord();
+		$url = new Url('https://stalled.securitytxttestcases.com/.well-known/security.txt');
+		$ipAddress = $this->dnsProvider->getRecords($url, new SecurityTxtHost(new Url('https://stalled.securitytxttestcases.com/')))->getIpRecord();
 		if ($ipAddress === null) {
-			Assert::fail("Can't find an IP address for httpbin.org");
+			Assert::fail("Can't find an IP address for stalled.securitytxttestcases.com");
 		} else {
 			Assert::throws(function () use ($client, $url, $ipAddress): void {
 				$client->getResponse(
 					new SecurityTxtFetcherUrl($url, new SecurityTxtRedirects()),
-					new SecurityTxtHost(new Url('https://httpbin.org/')),
+					new SecurityTxtHost(new Url('https://stalled.securitytxttestcases.com/')),
 					$ipAddress,
 					SecurityTxtIpAddressType::V4,
 				);
-			}, SecurityTxtCannotOpenUrlException::class, "Can't open https://httpbin.org/delay/8 using its IPv4 address %a% (Timeout was reached)");
+			}, SecurityTxtCannotOpenUrlException::class, "Can't open https://stalled.securitytxttestcases.com/.well-known/security.txt using its IPv4 address %a% (Timeout was reached)");
 		}
 	}
 
@@ -156,8 +156,8 @@ final class SecurityTxtFetcherCurlClientTest extends TestCase
 		needsInternet();
 		$client = new SecurityTxtFetcherCurlClient();
 		Assert::throws(function () use ($client): void {
-			$client->getResponse(new SecurityTxtFetcherUrl(new Url('https://httpbin.org/headers'), new SecurityTxtRedirects()), new SecurityTxtHost(new Url('https://foobar/')), '1.1.1.0', SecurityTxtIpAddressType::V4);
-		}, SecurityTxtConnectedToWrongIpAddressException::class, "Can't open https://httpbin.org/headers, connected to %S% instead of 1.1.1.0 as expected");
+			$client->getResponse(new SecurityTxtFetcherUrl(new Url('https://html.securitytxttestcases.com/'), new SecurityTxtRedirects()), new SecurityTxtHost(new Url('https://foobar/')), '1.1.1.0', SecurityTxtIpAddressType::V4);
+		}, SecurityTxtConnectedToWrongIpAddressException::class, "Can't open https://html.securitytxttestcases.com/, connected to %S% instead of 1.1.1.0 as expected");
 	}
 
 
