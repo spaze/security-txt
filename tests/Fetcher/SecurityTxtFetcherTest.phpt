@@ -14,6 +14,7 @@ use Override;
 use ReflectionMethod;
 use Spaze\SecurityTxt\Fetcher\DnsLookup\SecurityTxtDnsProvider;
 use Spaze\SecurityTxt\Fetcher\DnsLookup\SecurityTxtDnsRecords;
+use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotConnectException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotParseHostnameException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtConnectedToWrongIpAddressException;
@@ -88,6 +89,38 @@ final class SecurityTxtFetcherTest extends TestCase
 			public function getResponse(SecurityTxtFetcherUrl $url, SecurityTxtHost $host, string $ipAddress, SecurityTxtIpAddressType $ipAddressType): SecurityTxtFetcherResponse
 			{
 				return $this->fetcherResponse[$this->position++] ?? $this->fetcherResponse[$this->lastKey];
+			}
+
+		};
+	}
+
+
+	/**
+	 * @param array<string, int|SecurityTxtCannotConnectException|null> $answers An HTTP code, or what the exception thrown has as the previous one, keyed by IP address, 200 when not listed
+	 * @param list<string> $tried
+	 */
+	private function getHttpClientByIpAddress(array $answers, array &$tried): SecurityTxtFetcherHttpClient
+	{
+		return new class ($answers, $tried) implements SecurityTxtFetcherHttpClient {
+
+			/**
+			 * @param array<string, int|SecurityTxtCannotConnectException|null> $answers
+			 * @param list<string> $tried
+			 */
+			public function __construct(private readonly array $answers, private array &$tried)
+			{
+			}
+
+
+			#[Override]
+			public function getResponse(SecurityTxtFetcherUrl $url, SecurityTxtHost $host, string $ipAddress, SecurityTxtIpAddressType $ipAddressType): SecurityTxtFetcherResponse
+			{
+				$this->tried[] = $ipAddress;
+				$answer = array_key_exists($ipAddress, $this->answers) ? $this->answers[$ipAddress] : 200;
+				if (!is_int($answer)) {
+					throw new SecurityTxtCannotOpenUrlException($url->getUrl(), $url->getRedirects(), $ipAddress, $ipAddressType, null, $answer);
+				}
+				return new SecurityTxtFetcherResponse($answer, ['content-type' => SecurityTxtContentType::MEDIA_TYPE], 'random', false, $ipAddress, $ipAddressType);
 			}
 
 		};
@@ -328,6 +361,57 @@ final class SecurityTxtFetcherTest extends TestCase
 			'public IPv4 addresses' => 'random',
 			'non-public IPv4 address after a public one, IPv6 disabled' => 'random',
 		], $fetched);
+	}
+
+
+	public function testFetchIpv4Fallback(): void
+	{
+		$ipv6 = '2001:cafe:f00d::1';
+		$ipv4 = '1.1.1.0';
+		$both = new SecurityTxtDnsRecords($ipv4, $ipv6, ['8.8.8.8']);
+		$url = 'https://example.com/';
+		$cases = [
+			'IPv6 works' => [$url, $both, false, []],
+			"can't connect over IPv6" => [$url, $both, false, [$ipv6 => new SecurityTxtCannotConnectException()]],
+			"can't connect over IPv6, no file over IPv4" => [$url, $both, false, [$ipv6 => new SecurityTxtCannotConnectException(), $ipv4 => 404]],
+			"can't connect over either" => [$url, $both, false, [$ipv6 => new SecurityTxtCannotConnectException(), $ipv4 => new SecurityTxtCannotConnectException()]],
+			'connected over IPv6 but failed' => [$url, $both, false, [$ipv6 => null]],
+			"can't connect over IPv6, no IPv4 address" => [$url, new SecurityTxtDnsRecords(null, $ipv6), false, [$ipv6 => new SecurityTxtCannotConnectException()]],
+			"can't connect over IPv6, an IPv6 address in the URL" => ["https://[{$ipv6}]/", $both, false, [$ipv6 => new SecurityTxtCannotConnectException()]],
+			"can't connect over IPv6, IPv6 disabled" => [$url, $both, true, [$ipv6 => new SecurityTxtCannotConnectException()]],
+			"can't connect over IPv4, IPv6 disabled" => [$url, $both, true, [$ipv4 => new SecurityTxtCannotConnectException()]],
+		];
+		$actual = [];
+		foreach ($cases as $name => [$caseUrl, $records, $noIpv6, $answers]) {
+			$tried = $fallbacks = [];
+			$fetcher = new SecurityTxtFetcher($this->getHttpClientByIpAddress($answers, $tried), $this->urlParser, $this->splitLines, $this->getDnsProvider(null, $records), $this->ipAddressValidator);
+			$fetcher->addOnIpv4Fallback(function (SecurityTxtCannotOpenUrlException $exception, string $ipAddress) use (&$fallbacks): void {
+				$fallbacks[] = "{$exception->getIpAddress()} -> {$ipAddress}";
+			});
+			try {
+				$result = $fetcher->fetch(new Url($caseUrl), noIpv6: $noIpv6)->getContents();
+			} catch (SecurityTxtCannotOpenUrlException | SecurityTxtNotFoundException $e) {
+				$result = $e->getMessage();
+			}
+			$actual[$name] = [$result, $tried, $fallbacks];
+		}
+		$fallback = "{$ipv6} -> {$ipv4}";
+		$cannotOpen = "Can't open https://example.com/.well-known/security.txt using its";
+		Assert::same([
+			'IPv6 works' => ['random', [$ipv6, $ipv6], []],
+			"can't connect over IPv6" => ['random', [$ipv6, $ipv4, $ipv6, $ipv4], [$fallback, $fallback]],
+			"can't connect over IPv6, no file over IPv4" => [
+				"Can't read security.txt: https://example.com/.well-known/security.txt ({$ipv4}) => 404, https://example.com/security.txt ({$ipv4}) => 404",
+				[$ipv6, $ipv4, $ipv6, $ipv4],
+				[$fallback, $fallback],
+			],
+			"can't connect over either" => ["{$cannotOpen} IPv4 address {$ipv4}", [$ipv6, $ipv4, $ipv6, $ipv4], [$fallback, $fallback]],
+			'connected over IPv6 but failed' => ["{$cannotOpen} IPv6 address {$ipv6}", [$ipv6, $ipv6], []],
+			"can't connect over IPv6, no IPv4 address" => ["{$cannotOpen} IPv6 address {$ipv6}", [$ipv6, $ipv6], []],
+			"can't connect over IPv6, an IPv6 address in the URL" => ["Can't open https://[{$ipv6}]/.well-known/security.txt using its IPv6 address {$ipv6}", [$ipv6, $ipv6], []],
+			"can't connect over IPv6, IPv6 disabled" => ['random', [$ipv4, $ipv4], []],
+			"can't connect over IPv4, IPv6 disabled" => ["{$cannotOpen} IPv4 address {$ipv4}", [$ipv4, $ipv4], []],
+		], $actual);
 	}
 
 

@@ -12,6 +12,8 @@ use DateTimeImmutable;
 use Override;
 use Spaze\SecurityTxt\Fetcher\DnsLookup\SecurityTxtDnsProvider;
 use Spaze\SecurityTxt\Fetcher\DnsLookup\SecurityTxtDnsRecords;
+use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotConnectException;
+use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlException;
 use Spaze\SecurityTxt\Fetcher\HttpClients\SecurityTxtFetcherHttpClient;
 use Spaze\SecurityTxt\Fetcher\SecurityTxtFetcher;
 use Spaze\SecurityTxt\Fetcher\SecurityTxtFetcherResponse;
@@ -211,6 +213,39 @@ final class SecurityTxtCheckHostCliTest extends TestCase
 				"\e[1;90m[Info]\e[0m Can't read {$wellKnownLoop}",
 				"\e[1;31m[Error]\e[0m security.txt wasn't found under the /.well-known/ path: Can't read {$wellKnownLoop} (How to fix: Fix what keeps /.well-known/security.txt from being read, and redirect /security.txt to it)",
 			],
+		], $printed);
+	}
+
+
+	public function testCheckVerboseSaysIpv4IsTried(): void
+	{
+		$httpClient = new class implements SecurityTxtFetcherHttpClient {
+
+			#[Override]
+			public function getResponse(SecurityTxtFetcherUrl $url, SecurityTxtHost $host, string $ipAddress, SecurityTxtIpAddressType $ipAddressType): SecurityTxtFetcherResponse
+			{
+				if ($ipAddressType === SecurityTxtIpAddressType::V6) {
+					throw new SecurityTxtCannotOpenUrlException($url->getUrl(), $url->getRedirects(), $ipAddress, $ipAddressType, 'Could not connect to server', new SecurityTxtCannotConnectException());
+				}
+				return new SecurityTxtFetcherResponse(404, [], 'not found', false, $ipAddress, $ipAddressType);
+			}
+
+		};
+		$printed = [];
+		foreach (['verbose' => true, 'not verbose' => false] as $name => $verbose) {
+			ob_start();
+			$this->getCheckHostCli($httpClient, new SecurityTxtDnsRecords('1.1.1.0', '2001:cafe:f00d::1'))->check(new Url('https://example.com'), null, false, $verbose, false, false, false, false, 'Help');
+			$output = ob_get_clean();
+			assert(is_string($output));
+			$printed[$name] = array_values(array_filter(explode("\n", $output), fn(string $line): bool => str_contains($line, 'IPv4')));
+		}
+		$tried = 'using its IPv6 address 2001:cafe:f00d::1 (Could not connect to server), trying its IPv4 address 1.1.1.0';
+		Assert::same([
+			'verbose' => [
+				"[Info] Can't open https://example.com/.well-known/security.txt {$tried}",
+				"[Info] Can't open https://example.com/security.txt {$tried}",
+			],
+			'not verbose' => [],
 		], $printed);
 	}
 

@@ -39,14 +39,14 @@ require __DIR__ . '/../bootstrap.php';
 /**
  * Hosts checked over the network, each one for a path nothing else reaches: one that only answers over IPv6, one that redirects and then has no file, one that
  * redirects to a web page, one on an internationalized name, one whose file lives on another host entirely, one that sends a relative `Location`, one with errors
- * against numbered lines, one whose other location is a decoy, and one carrying a cleartext signature.
+ * against numbered lines, one whose other location is a decoy, one carrying a cleartext signature, and one checked with IPv6 on.
  *
  * All but `www.michalspacek.cz` are on `securitytxttestcases.com`, which exists only for these tests, so what they serve changes only on purpose. Each host asserts the one
  * thing it is in the list for, and one host is one test so that a host which stops driving its path says so in red rather than going quietly stale. That is
  * also why `@testCase` sits in the file's opening docblock and not this one: Tester reads annotations out of the first docblock in a file and no other, and without it all
- * nine run in one process, where the first host to drift ends the run and takes the other eight with it unreported.
- * Every check runs with IPv6 off, because otherwise which path a host takes depends on whether the machine has a v6 route: the test case hosts have
- * an IPv6 address too, and without a route the connection to it never opens. The cost is that an IPv6 fetch is never exercised, and that the host listed for
+ * run in one process, where the first host to drift ends the run and takes the others with it unreported.
+ * Every check but the last one runs with IPv6 off, because otherwise which path a host takes depends on whether the machine has a v6 route: the test case hosts have
+ * an IPv6 address too, and without a route the connection to it never opens. The cost is that an IPv6 fetch is exercised only where there's a route, and that the host listed for
  * answering only over IPv6 reaches the disabled path instead, which is a path worth having either way.
  */
 final class SecurityTxtCheckHostSmokeTest extends TestCase
@@ -203,6 +203,18 @@ final class SecurityTxtCheckHostSmokeTest extends TestCase
 		needsInternet();
 		$result = $this->getCheckHost()->check(new Url('https://www.michalspacek.cz/'), noIpv6: true);
 		Assert::same('4BD4C403AF2F9FCCB151FE61B64BDD6E464AB529', $result->getSecurityTxt()->getSignatureVerifyResult()?->getKeyFingerprint());
+	}
+
+
+	/**
+	 * Fetched over IPv6 where there's a route, and over IPv4 where there isn't, the file has to be found either way
+	 */
+	public function testAHostWithBothAddressesIsCheckedWithoutAnIpv6Route(): void
+	{
+		needsInternet();
+		$result = $this->getCheckHost()->check(new Url('https://valid.securitytxttestcases.com/'));
+		Assert::same('https://valid.securitytxttestcases.com/.well-known/security.txt', $result->getFinalUrl()->toUnicodeString());
+		Assert::true($result->isValid());
 	}
 
 }

@@ -5,6 +5,7 @@ namespace Spaze\SecurityTxt\Fetcher;
 
 use LogicException;
 use Spaze\SecurityTxt\Fetcher\DnsLookup\SecurityTxtDnsProvider;
+use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotConnectException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlContentEncodingException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlExtensionNotLoadedException;
@@ -61,6 +62,9 @@ final class SecurityTxtFetcher
 
 	/** @var list<callable(Url, int): void> */
 	private array $onUrlNotFound = [];
+
+	/** @var list<callable(SecurityTxtCannotOpenUrlException, string): void> */
+	private array $onIpv4Fallback = [];
 
 	/** @var list<callable(SecurityTxtFetcherException): void> */
 	private array $onUrlFailed = [];
@@ -245,7 +249,21 @@ final class SecurityTxtFetcher
 			}
 		}
 
-		$response = $this->httpClient->getResponse($url, $host, $ipAddress, $ipAddressType);
+		try {
+			$response = $this->httpClient->getResponse($url, $host, $ipAddress, $ipAddressType);
+		} catch (SecurityTxtCannotOpenUrlException $e) {
+			if (
+				$ipAddressType !== SecurityTxtIpAddressType::V6
+				|| $ipRecord === null
+				|| !$e->getPrevious() instanceof SecurityTxtCannotConnectException
+			) {
+				throw $e;
+			}
+			$this->callOnCallback($this->onIpv4Fallback, $e, $ipRecord);
+			$ipAddress = $ipRecord;
+			$ipAddressType = SecurityTxtIpAddressType::V4;
+			$response = $this->httpClient->getResponse($url, $host, $ipAddress, $ipAddressType);
+		}
 		if ($response->getHttpCode() >= 400) {
 			throw new SecurityTxtUrlNotFoundException($url->getUrl(), $response->getHttpCode(), $ipAddress, $ipAddressType);
 		}
@@ -364,7 +382,7 @@ final class SecurityTxtFetcher
 	/**
 	 * @param list<callable> $onCallbacks
 	 */
-	private function callOnCallback(array $onCallbacks, Url|int|SecurityTxtFetcherException ...$params): void
+	private function callOnCallback(array $onCallbacks, Url|int|string|SecurityTxtFetcherException ...$params): void
 	{
 		foreach ($onCallbacks as $onCallback) {
 			$onCallback(...$params);
@@ -405,6 +423,17 @@ final class SecurityTxtFetcher
 	public function addOnUrlNotFound(callable $onUrlNotFound): void
 	{
 		$this->onUrlNotFound[] = $onUrlNotFound;
+	}
+
+
+	/**
+	 * Called when the connection to the IPv6 address of a host couldn't be made, before the IPv4 address is tried
+	 *
+	 * @param callable(SecurityTxtCannotOpenUrlException $exception, string $ipAddress): void $onIpv4Fallback
+	 */
+	public function addOnIpv4Fallback(callable $onIpv4Fallback): void
+	{
+		$this->onIpv4Fallback[] = $onIpv4Fallback;
 	}
 
 
