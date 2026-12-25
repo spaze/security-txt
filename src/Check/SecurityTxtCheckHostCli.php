@@ -117,6 +117,15 @@ final class SecurityTxtCheckHostCli
 	}
 
 
+	private function getDays(int $days): string
+	{
+		if ($days === 0) {
+			return 'less than a day';
+		}
+		return $days . ' ' . ($days === 1 ? 'day' : 'days');
+	}
+
+
 	private function initCheckHostCallbacks(): void
 	{
 		$this->checkHost->addOnUrl(
@@ -157,8 +166,8 @@ final class SecurityTxtCheckHostCli
 		$this->checkHost->addOnIsExpired(
 			function (int $daysAgo, DateTimeImmutable $expiryDate): void {
 				$this->consolePrinter->error(
-					'<red>The file has expired %s ' . ($daysAgo === 1 ? 'day' : 'days') . ' ago</red> (%s)',
-					(string)$daysAgo,
+					'<red>The file has expired %s ago</red> (%s)',
+					$this->getDays($daysAgo),
 					$expiryDate->format(DATE_RFC3339),
 				);
 			},
@@ -166,8 +175,8 @@ final class SecurityTxtCheckHostCli
 		$this->checkHost->addOnExpires(
 			function (int $inDays, DateTimeImmutable $expiryDate): void {
 				$this->consolePrinter->ok(
-					'The file will expire in %s ' . ($inDays === 1 ? 'day' : 'days') . ' (%s)',
-					(string)$inDays,
+					'The file will expire in %s (%s)',
+					$this->getDays($inDays),
 					$expiryDate->format(DATE_RFC3339),
 				);
 			},

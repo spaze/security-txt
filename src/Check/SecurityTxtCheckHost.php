@@ -33,10 +33,10 @@ use Uri\WhatWg\Url;
 final class SecurityTxtCheckHost
 {
 
-	/** @var list<callable(positive-int, DateTimeImmutable): void> */
+	/** @var list<callable(non-negative-int, DateTimeImmutable): void> */
 	private array $onIsExpired = [];
 
-	/** @var list<callable(positive-int, DateTimeImmutable): void> */
+	/** @var list<callable(non-negative-int, DateTimeImmutable): void> */
 	private array $onExpires = [];
 
 	/** @var list<callable(SecurityTxtHost): void> */
@@ -211,7 +211,7 @@ final class SecurityTxtCheckHost
 
 
 	/**
-	 * @param callable(positive-int $daysAgo, DateTimeImmutable $expiryDate): void $onIsExpired
+	 * @param callable(non-negative-int $daysAgo, DateTimeImmutable $expiryDate): void $onIsExpired
 	 */
 	public function addOnIsExpired(callable $onIsExpired): void
 	{
@@ -220,7 +220,7 @@ final class SecurityTxtCheckHost
 
 
 	/**
-	 * @param callable(positive-int $inDays, DateTimeImmutable $expiryDate): void $onExpires
+	 * @param callable(non-negative-int $inDays, DateTimeImmutable $expiryDate): void $onExpires
 	 */
 	public function addOnExpires(callable $onExpires): void
 	{
