@@ -847,6 +847,37 @@ final class SecurityTxtFetcherTest extends TestCase
 	}
 
 
+	public function testFetchRedirectsToHtmlPageOnAnotherHost(): void
+	{
+		$redirect = new SecurityTxtFetcherResponse(301, ['location' => 'https://www.example/'], '', false, '1.1.1.0', SecurityTxtIpAddressType::V4);
+		$httpClient = $this->getRoutedHttpClient([
+			'https://com.example/.well-known/security.txt' => $redirect,
+			'https://com.example/security.txt' => $redirect,
+			'https://www.example/' => new SecurityTxtFetcherResponse(200, ['content-type' => 'text/html'], '<html><body>nope</body></html>', false, '1.1.1.1', SecurityTxtIpAddressType::V4),
+		]);
+		$fetcher = new SecurityTxtFetcher($httpClient, $this->urlParser, $this->splitLines, $this->getDnsProvider(), $this->ipAddressValidator);
+		$exception = Assert::throws(function () use ($fetcher): void {
+			$fetcher->fetch(new Url('https://com.example/'));
+		}, SecurityTxtNotFoundException::class, "Can't read security.txt: https://com.example/.well-known/security.txt (1.1.1.1) => regular HTML page (final page after redirects), https://com.example/security.txt (1.1.1.1) => regular HTML page (final page after redirects)");
+		assert($exception instanceof SecurityTxtNotFoundException);
+		Assert::same(['1.1.1.1' => [SecurityTxtIpAddressType::V4, 200]], $exception->getIpAddresses());
+		Assert::same([
+			'https://com.example/.well-known/security.txt' => ['https://www.example/'],
+			'https://com.example/security.txt' => ['https://www.example/'],
+		], $exception->getAllRedirects());
+	}
+
+
+	public function testFetchHtmlPageTooLong(): void
+	{
+		$httpClient = $this->getHttpClient(new SecurityTxtFetcherResponse(200, ['content-type' => 'text/html'], '<html><body>nope', true, '1.1.1.0', SecurityTxtIpAddressType::V4));
+		$fetcher = new SecurityTxtFetcher($httpClient, $this->urlParser, $this->splitLines, $this->getDnsProvider(), $this->ipAddressValidator);
+		Assert::throws(function () use ($fetcher): void {
+			$fetcher->fetch(new Url('https://com.example/'));
+		}, SecurityTxtNotFoundException::class, "Can't read security.txt: https://com.example/.well-known/security.txt (1.1.1.0) => regular HTML page and too long, https://com.example/security.txt (1.1.1.0) => regular HTML page and too long");
+	}
+
+
 	/**
 	 * @return array<string, array{0:int}>
 	 */
