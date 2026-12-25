@@ -1395,6 +1395,42 @@ final class SecurityTxtParserTest extends TestCase
 	}
 
 
+	/**
+	 * Said once for the file, because there's nothing to fix on any single line
+	 */
+	public function testParseStringContentUtf16(): void
+	{
+		$expires = new DateTimeImmutable('+2 months')->format(SecurityTxtExpires::FORMAT);
+		$text = "Contact: mailto:security@example.com\r\nExpires: {$expires}\r\n";
+		$littleEndian = chunk_split($text, 1, "\0");
+		$bigEndian = "\0" . substr($littleEndian, 0, -1);
+		$utf16 = [['The file content is encoded in UTF-16, not in UTF-8', 'Save the file as UTF-8 without a byte order mark (BOM)']];
+		$notUtf8 = [['The file content is not encoded in UTF-8', "Replace each byte the lines say isn't UTF-8 with the character it was meant to be, encoded in UTF-8"]];
+		$files = [
+			'little endian with a byte order mark' => ["\xFF\xFE{$littleEndian}", $utf16, []],
+			'big endian with a byte order mark' => ["\xFE\xFF{$bigEndian}", $utf16, []],
+			'little endian' => [$littleEndian, $utf16, []],
+			'big endian' => [$bigEndian, $utf16, []],
+			'little endian with a byte order mark, the second character is not ASCII' => ["\xFF\xFE#\0\x0C\x01", $utf16, []],
+			'big endian with a byte order mark, the second character is not ASCII' => ["\xFE\xFF\0#\x01\x0C", $utf16, []],
+			'little endian byte order mark in a file in another encoding' => ["\xFF\xFE{$text}", $notUtf8, [1]],
+			'big endian byte order mark in a file in another encoding' => ["\xFE\xFF{$text}", $notUtf8, [1]],
+			'the second byte is a NUL' => ["C\0" . substr($text, 1), [], [1]],
+			'the first byte is a NUL' => ["\0{$text}", [], [1]],
+		];
+		$expected = $reported = [];
+		foreach ($files as $name => [$contents, $fileErrors, $lines]) {
+			$expected[$name] = [$fileErrors, $lines];
+			$parseResult = $this->securityTxtParser->parseString($contents);
+			$reported[$name] = [
+				array_map(fn(SecurityTxtSpecViolation $violation): array => [$violation->getMessage(), $violation->getHowToFix()], $parseResult->getFileErrors()),
+				array_keys($parseResult->getLineErrors()),
+			];
+		}
+		Assert::same($expected, $reported);
+	}
+
+
 	public function testParseStringInvalidFileLocationIsReportedWithContentThatIsNotUtf8(): void
 	{
 		// Both are wrong at once and the early return for the contents must still carry the location, which is the other line this reaches
