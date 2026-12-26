@@ -244,6 +244,31 @@ final class SecurityTxtCheckHostCliTest extends TestCase
 	}
 
 
+	public function testCheckExpiresInDays(): void
+	{
+		$cases = [
+			'+2 days 10 minutes' => '[OK] The file will expire in 2 days',
+			'+1 day 10 minutes' => '[OK] The file will expire in 1 day',
+			'+5 hours' => '[OK] The file will expire in less than a day',
+			'-5 hours' => '[Error] The file has expired less than a day ago',
+			'-1 day' => '[Error] The file has expired 1 day ago',
+			'-2 days' => '[Error] The file has expired 2 days ago',
+		];
+		$expected = $printed = [];
+		foreach ($cases as $modifier => $message) {
+			$expires = new DateTimeImmutable($modifier)->format(DATE_RFC3339);
+			$file = new SecurityTxtFetcherResponse(200, ['content-type' => 'text/plain; charset=utf-8'], "Contact: mailto:foo@example.com\nExpires: {$expires}\n", false, '1.1.1.0', SecurityTxtIpAddressType::V4);
+			ob_start();
+			$this->getCheckHostCli($this->getHttpClient($file, $file))->check(new Url('https://example.com'), null, false, false, false, false, true, false, 'Help');
+			$output = ob_get_clean();
+			assert(is_string($output));
+			$expected[$modifier] = ["{$message} ({$expires})"];
+			$printed[$modifier] = array_values(array_filter(explode("\n", $output), fn(string $line): bool => str_contains($line, 'The file will expire') || str_contains($line, 'The file has expired')));
+		}
+		Assert::same($expected, $printed);
+	}
+
+
 	public function testCheckOkSigned(): void
 	{
 		$expires = (new DateTimeImmutable('+5 days 10 minutes'))->format(DATE_RFC3339);
