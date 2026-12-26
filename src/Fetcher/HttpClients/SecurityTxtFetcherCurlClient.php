@@ -6,6 +6,7 @@ namespace Spaze\SecurityTxt\Fetcher\HttpClients;
 use CurlHandle;
 use LogicException;
 use Override;
+use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotConnectException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlContentEncodingException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlExtensionNotLoadedException;
@@ -137,6 +138,8 @@ final readonly class SecurityTxtFetcherCurlClient implements SecurityTxtFetcherH
 				throw new SecurityTxtCannotOpenUrlContentEncodingException($url->getUrl(), $url->getRedirects(), $ipAddress, $ipAddressType, $contentEncoding);
 			}
 			if ($error !== CURLE_WRITE_ERROR || !$truncated) {
+				// A timeout is reported with the same error before and after connecting, only the time it took to connect says which one it was
+				$cannotConnect = $error === CURLE_COULDNT_CONNECT || ($error === CURLE_OPERATION_TIMEDOUT && curl_getinfo($ch, CURLINFO_CONNECT_TIME_T) === 0);
 				// Deliberately not curl_error(), that one embeds server controlled strings, see the exception's $error docs
 				throw new SecurityTxtCannotOpenUrlException(
 					$url->getUrl(),
@@ -144,6 +147,7 @@ final readonly class SecurityTxtFetcherCurlClient implements SecurityTxtFetcherH
 					$ipAddress,
 					$ipAddressType,
 					curl_strerror($error),
+					$cannotConnect ? new SecurityTxtCannotConnectException() : null,
 				);
 			}
 		}

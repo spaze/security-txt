@@ -5,6 +5,7 @@ namespace Spaze\SecurityTxt\Check;
 
 use Closure;
 use DateTimeImmutable;
+use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtFetcherException;
 use Spaze\SecurityTxt\SecurityTxtHost;
 use Spaze\SecurityTxt\Violations\SecurityTxtSpecViolation;
@@ -155,6 +156,13 @@ final class SecurityTxtCheckHostCli
 			function (SecurityTxtFetcherException $exception): void {
 				if ($this->verbose) {
 					$this->consolePrinter->info($exception->getMessageFormat(), ...$exception->getMessageValues());
+				}
+			},
+		);
+		$this->checkHost->addOnIpv4Fallback(
+			function (SecurityTxtCannotOpenUrlException $exception, string $ipAddress): void {
+				if ($this->verbose) {
+					$this->consolePrinter->info($exception->getMessageFormat() . ', trying its IPv4 address %s', ...[...$exception->getMessageValues(), $ipAddress]);
 				}
 			},
 		);

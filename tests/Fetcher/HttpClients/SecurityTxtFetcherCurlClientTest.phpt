@@ -11,6 +11,7 @@ namespace Spaze\SecurityTxt\Fetcher;
 use LogicException;
 use ReflectionMethod;
 use Spaze\SecurityTxt\Fetcher\DnsLookup\SecurityTxtPhpDnsProvider;
+use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotConnectException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtCannotOpenUrlUserAgentInvalidException;
 use Spaze\SecurityTxt\Fetcher\Exceptions\SecurityTxtConnectedToWrongIpAddressException;
@@ -168,6 +169,42 @@ final class SecurityTxtFetcherCurlClientTest extends TestCase
 		Assert::throws(function () use ($client): void {
 			$client->getResponse(new SecurityTxtFetcherUrl(new Url('https://com.example/'), new SecurityTxtRedirects()), new SecurityTxtHost(new Url('https://com.example/')), '1.1.1.0', SecurityTxtIpAddressType::V4);
 		}, SecurityTxtCannotOpenUrlException::class, "Can't open https://com.example/ using its IPv4 address 1.1.1.0 (%a%)");
+	}
+
+
+	/**
+	 * Only a connection that couldn't be made is worth trying again with another IP address, not one that was made and then failed
+	 */
+	public function testGetResponseCannotConnect(): void
+	{
+		$listen = STREAM_SERVER_BIND | STREAM_SERVER_LISTEN;
+		$closed = stream_socket_server('tcp://127.0.0.1:0');
+		// Nothing accepts the connections, so the first one fills the queue and the next one gets no answer
+		$full = stream_socket_server('tcp://127.0.0.1:0', flags: $listen, context: stream_context_create(['socket' => ['backlog' => 0]]));
+		$silent = stream_socket_server('tcp://127.0.0.1:0');
+		assert(is_resource($closed) && is_resource($full) && is_resource($silent));
+		$hosts = [
+			'refused' => stream_socket_get_name($closed, false),
+			'no answer to the connection' => stream_socket_get_name($full, false),
+			'no answer to the request' => stream_socket_get_name($silent, false),
+		];
+		fclose($closed);
+		$queued = stream_socket_client("tcp://{$hosts['no answer to the connection']}");
+		$client = new SecurityTxtFetcherCurlClient(timeout: 1, connectTimeout: 1);
+		$cannotConnect = [];
+		foreach ($hosts as $name => $host) {
+			$url = new Url("http://{$host}/");
+			$exception = Assert::throws(function () use ($client, $url): void {
+				$client->getResponse(new SecurityTxtFetcherUrl($url, new SecurityTxtRedirects()), new SecurityTxtHost($url), '127.0.0.1', SecurityTxtIpAddressType::V4);
+			}, SecurityTxtCannotOpenUrlException::class);
+			$cannotConnect[$name] = $exception?->getPrevious() instanceof SecurityTxtCannotConnectException;
+		}
+		assert(is_resource($queued));
+		Assert::same([
+			'refused' => true,
+			'no answer to the connection' => true,
+			'no answer to the request' => false,
+		], $cannotConnect);
 	}
 
 

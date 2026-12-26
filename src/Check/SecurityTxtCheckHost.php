@@ -200,6 +200,17 @@ final class SecurityTxtCheckHost
 
 
 	/**
+	 * Called when the connection to the IPv6 address of a host couldn't be made, before the IPv4 address is tried
+	 *
+	 * @param callable(SecurityTxtCannotOpenUrlException $exception, string $ipAddress): void $onIpv4Fallback
+	 */
+	public function addOnIpv4Fallback(callable $onIpv4Fallback): void
+	{
+		$this->fetcher->addOnIpv4Fallback($onIpv4Fallback);
+	}
+
+
+	/**
 	 * Called only when the file at the other location is used, a failure that leaves no file anywhere is thrown instead
 	 *
 	 * @param callable(SecurityTxtFetcherException $exception): void $onUrlFailed
