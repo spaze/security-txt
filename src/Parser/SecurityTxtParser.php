@@ -178,12 +178,18 @@ final class SecurityTxtParser
 				$fileLocationErrors[] = $e->getViolation();
 			}
 		}
-		if (!$this->jsonValueFactory->isUtf8($contents)) {
+		$contentNotUtf8 = null;
+		if ($this->isUtf16($contents)) {
+			$contentNotUtf8 = new SecurityTxtContentNotUtf8('UTF-16');
+		} elseif (!$this->jsonValueFactory->isUtf8($contents)) {
+			$contentNotUtf8 = new SecurityTxtContentNotUtf8();
 			foreach ($this->splitLines->splitLines($contents) as $index => $rawLine) {
 				if (!$this->jsonValueFactory->isUtf8($rawLine)) {
 					$this->lineErrors[$index + 1][] = new SecurityTxtLineNotUtf8(rtrim($rawLine, "\r\n"), $this->getNotUtf8($rawLine));
 				}
 			}
+		}
+		if ($contentNotUtf8 !== null) {
 			return new SecurityTxtParseStringResult(
 				$securityTxt,
 				false,
@@ -191,7 +197,7 @@ final class SecurityTxtParser
 				$this->expiresWarningThreshold,
 				$this->lineErrors,
 				$this->lineWarnings,
-				new SecurityTxtValidateResult([...$fileLocationErrors, new SecurityTxtContentNotUtf8()], []),
+				new SecurityTxtValidateResult([...$fileLocationErrors, $contentNotUtf8], []),
 			);
 		}
 		// Reported and then removed, or it would be read as the start of the first field name, and GnuPG wouldn't find the signature, which it's not a part of
@@ -405,6 +411,15 @@ final class SecurityTxtParser
 			}
 		}
 		return $possibleTypo;
+	}
+
+
+	/**
+	 * A `security.txt` starts with an ASCII character, which has a NUL byte next to it in UTF-16. Without a byte order mark such a file can be valid UTF-8 too, so it takes two of them
+	 */
+	private function isUtf16(string $contents): bool
+	{
+		return preg_match('/^(?:\xFF\xFE[\x01-\x7F]\0|\xFE\xFF\0[\x01-\x7F]|(?:[\x01-\x7F]\0){2}|(?:\0[\x01-\x7F]){2})/', $contents) === 1;
 	}
 
 
