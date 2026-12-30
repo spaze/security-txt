@@ -86,7 +86,7 @@ final class SecurityTxtJsonCreateCheckHostResultFromJsonValuesTest extends TestC
 		$url = new Url('https://example.com/.well-known/security.txt');
 		$result = new SecurityTxtCheckHostResult(
 			new SecurityTxtHost(new Url('https://example.com')),
-			new SecurityTxtFetchResult($url, $url, [], implode($lines), false, $lines, [], []),
+			new SecurityTxtFetchResult($url, $url, [], implode($lines), $lines, [], []),
 			[],
 			[],
 			[2 => [new SecurityTxtLineNotUtf8("# Kontakt: Michal \xA9pa\xE8ek", ["\xA9", "\xE8"])]],
@@ -138,7 +138,6 @@ final class SecurityTxtJsonCreateCheckHostResultFromJsonValuesTest extends TestC
 			new Url('https://www.example.com/.well-known/security.txt'),
 			['http://example.com' => new SecurityTxtRedirects('https://example.com', 'https://www.example.com')],
 			implode('', $lines),
-			true,
 			$lines,
 			[new SecurityTxtFileLocationNotHttps('http://example.com')],
 			[new SecurityTxtWellKnownPathOnly()],
