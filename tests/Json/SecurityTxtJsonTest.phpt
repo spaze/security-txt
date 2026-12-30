@@ -310,7 +310,6 @@ final class SecurityTxtJsonTest extends TestCase
 				'https://example.com/security.txt' => new SecurityTxtRedirects('https://www.example.com/security.txt'),
 			],
 			implode($lines),
-			true,
 			$lines,
 			[new SecurityTxtContentTypeWrongCharset(new Url('https://example.com/security.txt'), 'text/plain', null)],
 			[new SecurityTxtTopLevelPathOnly()],
@@ -336,7 +335,7 @@ final class SecurityTxtJsonTest extends TestCase
 	public function testAFetchResultOnAHostThatDoesNotDecodeSurvivesStorage(): void
 	{
 		$url = new Url('https://xn--khby.example/.well-known/security.txt');
-		$encoded = json_encode(new SecurityTxtFetchResult($url, $url, [], '', false, [], [], []));
+		$encoded = json_encode(new SecurityTxtFetchResult($url, $url, [], '', [], [], []));
 		assert(is_string($encoded));
 		Assert::contains('xn--khby.example', $encoded);
 		$decoded = json_decode($encoded, true);
@@ -356,7 +355,7 @@ final class SecurityTxtJsonTest extends TestCase
 		$lines = ["Contact: mailto:security@example.com\n", "Expires: 2030-01-01T00:00:00Z\n", "# Kontakt: Michal \xA9pa\xE8ek\n"]; // Š and č as ISO-8859-2 writes them
 		$url = new Url('https://example.com/.well-known/security.txt');
 		$differs = new SecurityTxtTopLevelDiffers(implode($lines), $lines[0]);
-		$result = new SecurityTxtFetchResult($url, $url, [], implode($lines), false, $lines, [], [$differs]);
+		$result = new SecurityTxtFetchResult($url, $url, [], implode($lines), $lines, [], [$differs]);
 		$encoded = json_encode($result);
 		Assert::true(is_string($encoded), json_last_error_msg());
 		assert(is_string($encoded));
@@ -437,23 +436,17 @@ final class SecurityTxtJsonTest extends TestCase
 		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: contents is not a string');
 		Assert::throws(function (): void {
 			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303']);
-		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: isTruncated is not a bool');
-		Assert::throws(function (): void {
-			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'isTruncated' => 'maybe']);
-		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: isTruncated is not a bool');
-		Assert::throws(function (): void {
-			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'isTruncated' => false]);
 		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: errors is not an array');
 		Assert::throws(function (): void {
-			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'isTruncated' => false, 'errors' => true]);
+			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'errors' => true]);
 		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: errors is not an array');
 		Assert::throws(function (): void {
-			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'isTruncated' => false, 'errors' => []]);
+			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'errors' => []]);
 		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: warnings is not an array');
 		Assert::throws(function (): void {
-			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'isTruncated' => false, 'errors' => [], 'warnings' => 'none']);
+			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'errors' => [], 'warnings' => 'none']);
 		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: warnings is not an array');
-		Assert::type(SecurityTxtFetchResult::class, $this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'isTruncated' => false, 'errors' => [], 'warnings' => []]));
+		Assert::type(SecurityTxtFetchResult::class, $this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'errors' => [], 'warnings' => []]));
 	}
 
 
@@ -649,7 +642,6 @@ final class SecurityTxtJsonTest extends TestCase
 				'finalUrl' => 'https://example.com/.well-known/security.txt',
 				'redirects' => [],
 				'contentsBase64' => base64_encode($bytes),
-				'isTruncated' => false,
 				'errors' => [],
 				'warnings' => [],
 			]);

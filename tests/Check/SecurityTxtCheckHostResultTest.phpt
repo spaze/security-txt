@@ -55,18 +55,17 @@ final class SecurityTxtCheckHostResultTest extends TestCase
 	{
 		$expected = [
 			'class' => 'Spaze\SecurityTxt\Check\SecurityTxtCheckHostResult',
-			'formatVersion' => 1,
+			'formatVersion' => 2,
 			'host' => 'www.example.com',
 			'fetchResult' => [
 				'class' => 'Spaze\SecurityTxt\Fetcher\SecurityTxtFetchResult',
-				'formatVersion' => 1,
+				'formatVersion' => 2,
 				'constructedUrl' => 'http://www.example.com/.well-known/security.txt',
 				'finalUrl' => 'https://www.example.com/.well-known/security.txt',
 				'redirects' => [
 					'http://example.com' => ['https://example.com/', 'https://www.example.com/'],
 				],
 				'contents' => "Hi-ring: https://example.com/hiring\nExpires: " . $this->expires->format(SecurityTxtExpires::FORMAT),
-				'isTruncated' => true,
 				'errors' => [
 					[
 						'class' => 'Spaze\SecurityTxt\Violations\SecurityTxtFileLocationNotHttps',
@@ -156,7 +155,6 @@ final class SecurityTxtCheckHostResultTest extends TestCase
 			new Url('https://www.example.com/.well-known/security.txt'),
 			['http://example.com' => new SecurityTxtRedirects('https://example.com/', 'https://www.example.com/')],
 			implode($lines),
-			true,
 			$lines,
 			[new SecurityTxtFileLocationNotHttps('http://example.com')],
 			[new SecurityTxtWellKnownPathOnly()],

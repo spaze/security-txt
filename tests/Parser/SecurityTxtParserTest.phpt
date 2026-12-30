@@ -1451,7 +1451,6 @@ final class SecurityTxtParserTest extends TestCase
 			new Url('http://example.com/security.txt'),
 			[],
 			$contents,
-			false,
 			$this->securityTxtSplitLines->splitLines($contents),
 			[],
 			[],
@@ -2097,7 +2096,7 @@ final class SecurityTxtParserTest extends TestCase
 	{
 		$url = new Url('http://xn--khby.example/.well-known/security.txt');
 		$lines = ["Contact: https://example.com/\n"];
-		$fetchResult = new SecurityTxtFetchResult($url, $url, [], implode($lines), false, $lines, [], []);
+		$fetchResult = new SecurityTxtFetchResult($url, $url, [], implode($lines), $lines, [], []);
 		$fileErrors = $this->securityTxtParser->parseFetchResult($fetchResult)->getFileErrors();
 		Assert::same('The file at http://xn--khby.example/.well-known/security.txt must use HTTPS', $fileErrors[0]->getMessage());
 	}
@@ -2114,7 +2113,6 @@ final class SecurityTxtParserTest extends TestCase
 				'https://example.com/security.txt' => new SecurityTxtRedirects('https://www.example.com/security.txt'),
 			],
 			implode('', $lines),
-			true,
 			$lines,
 			[new SecurityTxtContentTypeWrongCharset(new Url('https://example.com/security.txt'), 'text/plain', 'charset=utf-9')],
 			[new SecurityTxtTopLevelPathOnly()],
@@ -2134,7 +2132,6 @@ final class SecurityTxtParserTest extends TestCase
 		Assert::false($parseResult->isValid());
 		Assert::true($parseResult->hasErrors());
 		Assert::true($parseResult->hasWarnings());
-		Assert::true($parseResult->getFetchResult()->isTruncated());
 
 		$expires = new DateTimeImmutable('+7 days');
 		$lines = ["Contact: mailto:example@example.com\r\n", 'Expires: ' . $expires->format(SecurityTxtExpires::FORMAT) . "\r\n"];
@@ -2143,7 +2140,6 @@ final class SecurityTxtParserTest extends TestCase
 			new Url('https://www.example.com/security.txt'),
 			[],
 			implode('', $lines),
-			false,
 			$lines,
 			[],
 			[],
@@ -2157,7 +2153,6 @@ final class SecurityTxtParserTest extends TestCase
 		Assert::true($parseResult->isValid());
 		Assert::false($parseResult->hasErrors());
 		Assert::true($parseResult->hasWarnings());
-		Assert::false($parseResult->getFetchResult()->isTruncated());
 
 		$parseResult = $this->securityTxtParser->parseFetchResult($fetchResult, 14, true);
 		Assert::false($parseResult->isValid());
@@ -2167,7 +2162,6 @@ final class SecurityTxtParserTest extends TestCase
 			new Url('https://www.example.com/security.txt'),
 			[],
 			implode('', $lines),
-			false,
 			$lines,
 			[new SecurityTxtContentTypeInvalid(new Url('https://example.com/security.txt'), 'foo/bar')],
 			[],
@@ -2184,7 +2178,6 @@ final class SecurityTxtParserTest extends TestCase
 			new Url('https://www.example.com/security.txt'),
 			[],
 			implode('', $lines),
-			false,
 			$lines,
 			[new SecurityTxtContentTypeInvalid(new Url('https://example.com/security.txt'), null)],
 			[],
