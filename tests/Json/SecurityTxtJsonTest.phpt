@@ -244,9 +244,9 @@ final class SecurityTxtJsonTest extends TestCase
 
 
 	/**
-	 * @return string|int|list<string>|BackedEnum|Url|SecurityTxtHost|SecurityTxtFetcherException
+	 * @return string|int|bool|list<string>|BackedEnum|Url|SecurityTxtHost|SecurityTxtFetcherException
 	 */
-	private function getConstructorParamValue(string $class, ReflectionParameter $parameter): string|int|array|BackedEnum|Url|SecurityTxtHost|SecurityTxtFetcherException
+	private function getConstructorParamValue(string $class, ReflectionParameter $parameter): string|int|bool|array|BackedEnum|Url|SecurityTxtHost|SecurityTxtFetcherException
 	{
 		// A field name is used for all strings because some violations read the value as a field name, and the constructor doesn't say which ones
 		$string = SecurityTxtField::Contact->value;
@@ -262,6 +262,7 @@ final class SecurityTxtJsonTest extends TestCase
 		return match ($type) {
 			'string', '?string' => $string,
 			'int', '?int' => 303,
+			'bool' => true,
 			'array' => [$string],
 			// A URL and a host are spelled onto the wire by the base and read back by their declared type, the way a violation the library builds one for is replayed. Both
 			// nullable spellings too, since `getName()` strips the `?` where it matters and a violation naming a URL that may be absent is the natural shape for one
