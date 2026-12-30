@@ -136,9 +136,9 @@ final class SecurityTxtWireContractTest extends TestCase
 			'Spaze\\SecurityTxt\\Violations\\SecurityTxtSignedButNoCanonical' => '()',
 			'Spaze\\SecurityTxt\\Violations\\SecurityTxtSignedFileMalformed' => '(string $line)',
 			'Spaze\\SecurityTxt\\Violations\\SecurityTxtTopLevelDiffers' => '(string $wellKnownContents, string $topLevelContents)',
-			'Spaze\\SecurityTxt\\Violations\\SecurityTxtTopLevelPathOnly' => '(?int $wellKnownHttpCode = NULL, ?Spaze\\SecurityTxt\\Fetcher\\Exceptions\\SecurityTxtFetcherException $wellKnownException = NULL)',
+			'Spaze\\SecurityTxt\\Violations\\SecurityTxtTopLevelPathOnly' => '(?int $wellKnownHttpCode = NULL, ?Spaze\\SecurityTxt\\Fetcher\\Exceptions\\SecurityTxtFetcherException $wellKnownException = NULL, bool $wellKnownTooLong = false)',
 			'Spaze\\SecurityTxt\\Violations\\SecurityTxtUnknownField' => '(string $fieldName, string $line, ?Spaze\\SecurityTxt\\Fields\\SecurityTxtRemovedField $removedField = NULL)',
-			'Spaze\\SecurityTxt\\Violations\\SecurityTxtWellKnownPathOnly' => '(?Spaze\\SecurityTxt\\Fetcher\\Exceptions\\SecurityTxtFetcherException $topLevelException = NULL)',
+			'Spaze\\SecurityTxt\\Violations\\SecurityTxtWellKnownPathOnly' => '(?Spaze\\SecurityTxt\\Fetcher\\Exceptions\\SecurityTxtFetcherException $topLevelException = NULL, bool $topLevelTooLong = false)',
 		];
 	}
 
@@ -382,6 +382,7 @@ final class SecurityTxtWireContractTest extends TestCase
 				),
 				is_subclass_of($name, BackedEnum::class) => $name::cases()[0],
 				$name === 'int' => 400 + $position,
+				$name === 'bool' => true,
 				$name === 'array' => [$stringPrefix . "https://example.com/{$parameter->getName()}"],
 				default => $stringPrefix . "https://example.com/{$parameter->getName()}",
 			};
