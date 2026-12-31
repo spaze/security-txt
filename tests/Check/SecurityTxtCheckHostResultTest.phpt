@@ -78,6 +78,7 @@ final class SecurityTxtCheckHostResultTest extends TestCase
 						'params' => [],
 					],
 				],
+				'wellKnownPathOnly' => null,
 			],
 			'fetchErrors' => [
 				[

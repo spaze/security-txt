@@ -281,6 +281,7 @@ final class SecurityTxtFetcher
 		bool $requireTopLevelLocation,
 	): SecurityTxtFetchResult {
 		$errors = $warnings = [];
+		$wellKnownPathOnly = null;
 		$wellKnownContents = $wellKnown instanceof SecurityTxtFetcherException || $wellKnown->isRegularHtmlPage() || $wellKnown->isTruncated() ? null : $wellKnown->getContents();
 		$topLevelContents = $topLevel instanceof SecurityTxtFetcherException || $topLevel->isRegularHtmlPage() || $topLevel->isTruncated() ? null : $topLevel->getContents();
 		if ($wellKnown instanceof SecurityTxtFetcherFetchHostResult && $wellKnownContents !== null) {
@@ -288,11 +289,12 @@ final class SecurityTxtFetcher
 				$this->callOnCallback($this->onUrlFailed, $topLevel);
 			}
 			if ($topLevel instanceof SecurityTxtFetcherException || $topLevelContents === null) {
+				$wellKnownPathOnly = new SecurityTxtWellKnownPathOnly(
+					$topLevel instanceof SecurityTxtFetcherException ? $topLevel : null,
+					$this->isFileTooLong($topLevel),
+				);
 				if ($requireTopLevelLocation) {
-					$warnings[] = new SecurityTxtWellKnownPathOnly(
-						$topLevel instanceof SecurityTxtFetcherException ? $topLevel : null,
-						$this->isFileTooLong($topLevel),
-					);
+					$warnings[] = $wellKnownPathOnly;
 				}
 			} elseif ($wellKnownContents !== $topLevelContents) {
 				// `equals()` ignores the fragment unless told otherwise, and a host picks the fragment of a final URL through its `Location` header
@@ -378,6 +380,7 @@ final class SecurityTxtFetcher
 			$this->splitLines->splitLines($contents),
 			$errors,
 			$warnings,
+			$wellKnownPathOnly,
 		);
 	}
 

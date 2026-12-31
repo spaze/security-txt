@@ -9,6 +9,7 @@ use Spaze\SecurityTxt\Json\SecurityTxtJson;
 use Spaze\SecurityTxt\Json\SecurityTxtJsonValueFactory;
 use Spaze\SecurityTxt\SecurityTxtPrintableValue;
 use Spaze\SecurityTxt\Violations\SecurityTxtSpecViolation;
+use Spaze\SecurityTxt\Violations\SecurityTxtWellKnownPathOnly;
 use Uri\WhatWg\Url;
 
 final readonly class SecurityTxtFetchResult implements JsonSerializable
@@ -28,6 +29,7 @@ final readonly class SecurityTxtFetchResult implements JsonSerializable
 		private array $lines,
 		private array $errors,
 		private array $warnings,
+		private ?SecurityTxtWellKnownPathOnly $wellKnownPathOnly = null,
 	) {
 	}
 
@@ -93,6 +95,16 @@ final readonly class SecurityTxtFetchResult implements JsonSerializable
 
 
 	/**
+	 * Set when there is no usable file at the top-level location, and says why. Requiring that location only decides whether this is among the warnings too. A stored result
+	 * may come from a version that didn't keep this, so null on one doesn't say that there is a file.
+	 */
+	public function getWellKnownPathOnly(): ?SecurityTxtWellKnownPathOnly
+	{
+		return $this->wellKnownPathOnly;
+	}
+
+
+	/**
 	 * @return array<string, mixed>
 	 */
 	#[Override]
@@ -110,6 +122,7 @@ final readonly class SecurityTxtFetchResult implements JsonSerializable
 			$contents->getKey() => $contents->getValue(),
 			'errors' => $this->getErrors(),
 			'warnings' => $this->getWarnings(),
+			'wellKnownPathOnly' => $this->getWellKnownPathOnly(),
 		];
 	}
 

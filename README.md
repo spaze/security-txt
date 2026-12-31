@@ -72,6 +72,8 @@ If you enable strict mode, then the file will be considered invalid, meaning `Se
 
 When specified, the top-level `/security.txt` location must also exist (or be redirected) in addition to `/.well-known/security.txt`, otherwise a warning will be issued
 
+Both locations are always fetched, so even without this parameter `SecurityTxtFetchResult::getWellKnownPathOnly()` returns that same `SecurityTxtWellKnownPathOnly` violation when there's no usable file at the top level, and `null` otherwise. Use it when you want to decide later, for example when one stored result is shown to people who want that warning and to people who don't.
+
 `bool $noIpv6 = false`
 
 Because some environments do not support IPv6, looking at you GitHub Actions. You don't have to set it there though: when the connection to the IPv6 address of a host can't be made, its IPv4 address is used instead. Set it to use only IPv4 right away
