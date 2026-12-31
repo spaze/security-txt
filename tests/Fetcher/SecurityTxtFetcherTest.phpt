@@ -562,6 +562,7 @@ final class SecurityTxtFetcherTest extends TestCase
 		$wrongIp = new SecurityTxtConnectedToWrongIpAddressException('1.1.1.0', '1.1.1.1', new Url($topLevel), new SecurityTxtRedirects());
 		$html = new SecurityTxtFetcherResponse(200, ['content-type' => 'text/html'], '<html><body>Not here</body></html>', false, '1.1.1.0', SecurityTxtIpAddressType::V4);
 		$truncated = new SecurityTxtFetcherResponse(200, ['content-type' => SecurityTxtContentType::MEDIA_TYPE], 'Contact: https://exa', true, '1.1.1.0', SecurityTxtIpAddressType::V4);
+		$otherFile = new SecurityTxtFetcherResponse(200, ['content-type' => SecurityTxtContentType::MEDIA_TYPE], 'Contact: https://other.example/', false, '1.1.1.0', SecurityTxtIpAddressType::V4);
 		$locations = [
 			'a top-level redirect loop' => [[$wellKnown => $file, $topLevel => $redirect($topLevel)], false],
 			'a top-level transfer that fails' => [[$wellKnown => $file, $topLevel => $cannotOpen], false],
@@ -572,12 +573,17 @@ final class SecurityTxtFetcherTest extends TestCase
 			'a top-level redirect loop and a truncated file at /.well-known/' => [[$wellKnown => $truncated, $topLevel => $redirect($topLevel)], false],
 			'a truncated file at the top level' => [[$wellKnown => $file, $topLevel => $truncated], false],
 			'a truncated file at the top level, the top-level location required' => [[$wellKnown => $file, $topLevel => $truncated], true],
+			'an HTML page at the top level' => [[$wellKnown => $file, $topLevel => $html], false],
 			'an HTML page at the top level, the top-level location required' => [[$wellKnown => $file, $topLevel => $html], true],
+			'nothing at the top level' => [[$wellKnown => $file], false],
+			'the file at both locations' => [[$wellKnown => $file, $topLevel => $file], false],
+			'the file at both locations, the top-level location required' => [[$wellKnown => $file, $topLevel => $file], true],
+			'a different file at the top level' => [[$wellKnown => $file, $topLevel => $otherFile], false],
 			'a /.well-known/ redirect loop and the file at the top level' => [[$wellKnown => $redirect($wellKnown), $topLevel => $file], false],
 			'a /.well-known/ redirect loop and nothing at the top level' => [[$wellKnown => $redirect($wellKnown)], false],
 			'both locations in a redirect loop' => [[$wellKnown => $redirect($wellKnown), $topLevel => $redirect($topLevel)], false],
 		];
-		$reported = $messages = $failed = [];
+		$reported = $messages = $failed = $wellKnownPathOnly = [];
 		foreach ($locations as $name => [$responses, $requireTopLevelLocation]) {
 			$fetcher = new SecurityTxtFetcher($this->getRoutedHttpClient($responses), $this->urlParser, $this->splitLines, $this->getDnsProvider(), $this->ipAddressValidator);
 			$failed[$name] = [];
@@ -592,6 +598,7 @@ final class SecurityTxtFetcherTest extends TestCase
 					array_map(fn(SecurityTxtSpecViolation $violation): string => $violation::class, $result->getWarnings()),
 				];
 				$messages[$name] = array_map(fn(SecurityTxtSpecViolation $violation): string => $violation->getMessage(), [...$result->getErrors(), ...$result->getWarnings()]);
+				$wellKnownPathOnly[$name] = $result->getWellKnownPathOnly()?->getMessage();
 			} catch (SecurityTxtFetcherException $e) {
 				$reported[$name] = [$e::class, $e->getUrl()?->toAsciiString()];
 			}
@@ -606,7 +613,12 @@ final class SecurityTxtFetcherTest extends TestCase
 			'a top-level redirect loop and a truncated file at /.well-known/' => [SecurityTxtRedirectLoopException::class, $topLevel],
 			'a truncated file at the top level' => [$wellKnown, [], []],
 			'a truncated file at the top level, the top-level location required' => [$wellKnown, [], [SecurityTxtWellKnownPathOnly::class]],
+			'an HTML page at the top level' => [$wellKnown, [], []],
 			'an HTML page at the top level, the top-level location required' => [$wellKnown, [], [SecurityTxtWellKnownPathOnly::class]],
+			'nothing at the top level' => [$wellKnown, [], []],
+			'the file at both locations' => [$wellKnown, [], []],
+			'the file at both locations, the top-level location required' => [$wellKnown, [], []],
+			'a different file at the top level' => [$wellKnown, [], [SecurityTxtTopLevelDiffers::class]],
 			'a /.well-known/ redirect loop and the file at the top level' => [$topLevel, [SecurityTxtTopLevelPathOnly::class], []],
 			'a /.well-known/ redirect loop and nothing at the top level' => [SecurityTxtRedirectLoopException::class, $wellKnown],
 			'both locations in a redirect loop' => [SecurityTxtRedirectLoopException::class, $wellKnown],
@@ -624,6 +636,25 @@ final class SecurityTxtFetcherTest extends TestCase
 		Assert::same([
 			"security.txt wasn't found at the top-level path",
 		], $messages['an HTML page at the top level, the top-level location required'] ?? null);
+		// The same is on the result whether the location was required or not, only the warning depends on that
+		$notFound = "security.txt wasn't found at the top-level path";
+		$loop = "{$notFound}: Can't read {$topLevel}, the redirects go in a loop (redirects: {$topLevel} → {$topLevel})";
+		$tooLong = 'The top-level security.txt is too long, only the one under the /.well-known/ path was found';
+		Assert::same([
+			'a top-level redirect loop' => $loop,
+			'a top-level transfer that fails' => "{$notFound}: {$cannotOpen->getMessage()}",
+			'a top-level connection to the wrong address' => "{$notFound}: {$wrongIp->getMessage()}",
+			'a top-level redirect loop, the top-level location required' => $loop,
+			'a truncated file at the top level' => $tooLong,
+			'a truncated file at the top level, the top-level location required' => $tooLong,
+			'an HTML page at the top level' => $notFound,
+			'an HTML page at the top level, the top-level location required' => $notFound,
+			'nothing at the top level' => $notFound,
+			'the file at both locations' => null,
+			'the file at both locations, the top-level location required' => null,
+			'a different file at the top level' => null,
+			'a /.well-known/ redirect loop and the file at the top level' => null,
+		], $wellKnownPathOnly);
 		Assert::same([
 			'a top-level redirect loop' => [[SecurityTxtRedirectLoopException::class, $topLevel]],
 			'a top-level transfer that fails' => [[SecurityTxtCannotOpenUrlException::class, $topLevel]],
@@ -634,7 +665,12 @@ final class SecurityTxtFetcherTest extends TestCase
 			'a top-level redirect loop and a truncated file at /.well-known/' => [],
 			'a truncated file at the top level' => [],
 			'a truncated file at the top level, the top-level location required' => [],
+			'an HTML page at the top level' => [],
 			'an HTML page at the top level, the top-level location required' => [],
+			'nothing at the top level' => [],
+			'the file at both locations' => [],
+			'the file at both locations, the top-level location required' => [],
+			'a different file at the top level' => [],
 			'a /.well-known/ redirect loop and the file at the top level' => [[SecurityTxtRedirectLoopException::class, $wellKnown]],
 			'a /.well-known/ redirect loop and nothing at the top level' => [],
 			'both locations in a redirect loop' => [],

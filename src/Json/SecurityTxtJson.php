@@ -34,6 +34,7 @@ use Spaze\SecurityTxt\SecurityTxtHost;
 use Spaze\SecurityTxt\SecurityTxtValidationLevel;
 use Spaze\SecurityTxt\Signature\SecurityTxtSignatureVerifyResult;
 use Spaze\SecurityTxt\Violations\SecurityTxtSpecViolation;
+use Spaze\SecurityTxt\Violations\SecurityTxtWellKnownPathOnly;
 use Throwable;
 use Uri\WhatWg\Url;
 use ValueError;
@@ -390,6 +391,13 @@ final readonly class SecurityTxtJson
 		if (!isset($values['warnings']) || !is_array($values['warnings'])) {
 			throw new SecurityTxtCannotParseJsonException('warnings is not an array');
 		}
+		$wellKnownPathOnly = null;
+		if (isset($values['wellKnownPathOnly'])) {
+			$wellKnownPathOnly = $this->createStoredObject($values['wellKnownPathOnly'], SecurityTxtSpecViolation::class, 'wellKnownPathOnly > ');
+			if (!$wellKnownPathOnly instanceof SecurityTxtWellKnownPathOnly) {
+				throw new SecurityTxtCannotParseJsonException('wellKnownPathOnly is not ' . SecurityTxtWellKnownPathOnly::class);
+			}
+		}
 		return new SecurityTxtFetchResult(
 			$constructedUrl,
 			$finalUrl,
@@ -398,6 +406,7 @@ final readonly class SecurityTxtJson
 			$this->splitLines->splitLines($contents),
 			$this->createViolationsFromJsonValues(array_values($values['errors'])),
 			$this->createViolationsFromJsonValues(array_values($values['warnings'])),
+			$wellKnownPathOnly,
 		);
 	}
 

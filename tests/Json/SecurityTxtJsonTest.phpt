@@ -60,6 +60,7 @@ use Spaze\SecurityTxt\Violations\SecurityTxtPreferredLanguagesCommonMistakeReaso
 use Spaze\SecurityTxt\Violations\SecurityTxtSpecViolation;
 use Spaze\SecurityTxt\Violations\SecurityTxtTopLevelDiffers;
 use Spaze\SecurityTxt\Violations\SecurityTxtTopLevelPathOnly;
+use Spaze\SecurityTxt\Violations\SecurityTxtWellKnownPathOnly;
 use Tester\Assert;
 use Tester\TestCase;
 use Throwable;
@@ -327,6 +328,30 @@ final class SecurityTxtJsonTest extends TestCase
 	}
 
 
+	public function testAFetchResultKeepsWhyThereIsNoFileAtTheTopLevel(): void
+	{
+		$url = new Url('https://example.com/.well-known/security.txt');
+		$topLevelUrl = new Url('https://example.com/security.txt');
+		$reasons = [
+			'there is one' => null,
+			'not found' => new SecurityTxtWellKnownPathOnly(),
+			'a failure' => new SecurityTxtWellKnownPathOnly(new SecurityTxtCannotOpenUrlException($topLevelUrl, new SecurityTxtRedirects('https://example.com/foo'), '192.0.2.1', SecurityTxtIpAddressType::V4, 'Timeout')),
+			'too long' => new SecurityTxtWellKnownPathOnly(null, true),
+		];
+		$expected = $replayed = [];
+		foreach ($reasons as $name => $reason) {
+			$encoded = json_encode(new SecurityTxtFetchResult($url, $url, [], '', [], [], [], $reason));
+			assert(is_string($encoded));
+			$decoded = json_decode($encoded, true);
+			assert(is_array($decoded));
+			$result = $this->securityTxtJson->createFetchResultFromJsonValues($decoded);
+			$expected[$name] = [$reason?->getMessage(), $reason?->getHowToFix(), [], $encoded];
+			$replayed[$name] = [$result->getWellKnownPathOnly()?->getMessage(), $result->getWellKnownPathOnly()?->getHowToFix(), $result->getWarnings(), json_encode($result)];
+		}
+		Assert::same($expected, $replayed);
+	}
+
+
 	/**
 	 * The URLs a result was fetched from are stored the way this library spells one, which for a host whose punycode does not survive decoding is its A-labels. Decoded
 	 * instead, `https://xn--khby.example/` is written as `https://ؤ.example/`, which names a host nothing resolved, and reading it back refuses it as not a URL this library
@@ -446,7 +471,14 @@ final class SecurityTxtJsonTest extends TestCase
 		Assert::throws(function (): void {
 			$this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'errors' => [], 'warnings' => 'none']);
 		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: warnings is not an array');
-		Assert::type(SecurityTxtFetchResult::class, $this->securityTxtJson->createFetchResultFromJsonValues(['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'errors' => [], 'warnings' => []]));
+		$values = ['class' => SecurityTxtFetchResult::class, 'constructedUrl' => 'https://url.example/', 'finalUrl' => 'https://url2.example/', 'redirects' => [], 'contents' => '303', 'errors' => [], 'warnings' => []];
+		Assert::throws(function () use ($values): void {
+			$this->securityTxtJson->createFetchResultFromJsonValues($values + ['wellKnownPathOnly' => true]);
+		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: wellKnownPathOnly > class is missing or not a string');
+		Assert::throws(function () use ($values): void {
+			$this->securityTxtJson->createFetchResultFromJsonValues($values + ['wellKnownPathOnly' => new SecurityTxtTopLevelPathOnly()->jsonSerialize()]);
+		}, SecurityTxtCannotParseJsonException::class, 'Cannot parse JSON: wellKnownPathOnly is not ' . SecurityTxtWellKnownPathOnly::class);
+		Assert::null($this->securityTxtJson->createFetchResultFromJsonValues($values)->getWellKnownPathOnly());
 	}
 
 
